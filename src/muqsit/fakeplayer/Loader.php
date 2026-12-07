@@ -19,7 +19,6 @@ use pocketmine\event\Listener;
 use pocketmine\event\player\PlayerQuitEvent;
 use pocketmine\network\mcpe\compression\ZlibCompressor;
 use pocketmine\network\mcpe\convert\TypeConverter;
-use pocketmine\network\mcpe\NetworkSession;
 use pocketmine\network\mcpe\protocol\PacketPool;
 use pocketmine\network\mcpe\protocol\ProtocolInfo;
 use pocketmine\network\mcpe\protocol\ResourcePackClientResponsePacket;
@@ -39,9 +38,6 @@ use pocketmine\utils\Filesystem;
 use pocketmine\utils\Limits;
 use Ramsey\Uuid\Uuid;
 use Ramsey\Uuid\UuidInterface;
-use ReflectionClass;
-use ReflectionMethod;
-use ReflectionProperty;
 use RuntimeException;
 use Symfony\Component\Filesystem\Path;
 use function array_map;
@@ -66,27 +62,6 @@ final class Loader extends PluginBase implements Listener{
 	];
 
 	protected function onEnable() : void{
-		$client_data = new ReflectionClass(ClientData::class);
-		foreach($client_data->getProperties() as $property){
-			$comment = $property->getDocComment();
-			if($comment === false || !in_array("@required", explode(PHP_EOL, $comment), true)){
-				continue;
-			}
-
-			$property_name = $property->getName();
-			if(isset($this->default_extra_data[$property_name])){
-				continue;
-			}
-
-			$this->default_extra_data[$property_name] = $property->hasDefaultValue() ? $property->getDefaultValue() : match($property->getType()?->getName()){
-				"string" => "",
-				"int" => 0,
-				"array" => [],
-				"bool" => false,
-				default => throw new RuntimeException("Cannot map default value for property: " . ClientData::class . "::{$property_name}")
-			};
-		}
-
 		$command = new PluginCommand("fakeplayer", $this, new FakePlayerCommandExecutor($this));
 		$command->setPermission("fakeplayer.command.fakeplayer");
 		$command->setDescription("Control fake player");
@@ -158,13 +133,14 @@ final class Loader extends PluginBase implements Listener{
 			$server->getPort(),
 			$internal_resolver
 		);
-		$network->getSessionManager()->add($session);
-
-		$rp = new ReflectionProperty(NetworkSession::class, "info");
-		$rp->setValue($session, new XboxLivePlayerInfo($info->xuid, $info->username, $info->uuid, $info->skin, "en_US" /* TODO: Make locale configurable? */, array_merge($info->extra_data, $this->default_extra_data)));
-
-		$rp = new ReflectionMethod(NetworkSession::class, "onServerLoginSuccess");
-		$rp->invoke($session);
+		$session->startFakeLogin(new XboxLivePlayerInfo(
+			$info->xuid,
+			$info->username,
+			$info->uuid,
+			$info->skin,
+			"en_US",
+			array_merge($info->extra_data, $this->default_extra_data)
+		));
 
 		$packet = ResourcePackClientResponsePacket::create(ResourcePackClientResponseStatus::COMPLETED, []);
 		$serializer = new ByteBufferWriter();

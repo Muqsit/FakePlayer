@@ -4,20 +4,18 @@ declare(strict_types=1);
 
 namespace muqsit\fakeplayer\behaviour\internal;
 
+use Closure;
 use muqsit\fakeplayer\behaviour\FakePlayerBehaviour;
 use muqsit\fakeplayer\FakePlayer;
 use muqsit\fakeplayer\Loader;
 use muqsit\fakeplayer\network\listener\ClosureFakePlayerPacketListener;
 use muqsit\fakeplayer\network\listener\FakePlayerPacketListener;
-use pocketmine\entity\Entity;
 use pocketmine\entity\Human;
 use pocketmine\math\Vector3;
 use pocketmine\network\mcpe\NetworkSession;
 use pocketmine\network\mcpe\protocol\ClientboundPacket;
 use pocketmine\network\mcpe\protocol\SetActorMotionPacket;
 use pocketmine\player\Player;
-use ReflectionMethod;
-use ReflectionProperty;
 use RuntimeException;
 
 final class TryChangeMovementInternalFakePlayerBehaviour implements FakePlayerBehaviour{
@@ -26,26 +24,8 @@ final class TryChangeMovementInternalFakePlayerBehaviour implements FakePlayerBe
 	public static function init(Loader $plugin) : void{
 	}
 
-	private static function changeDrag(Player $player) : void{
-		/** @see Player::$drag */
-		static $_drag = null;
-		$_drag ??= new ReflectionProperty(Entity::class, "drag");
-		$_drag->setValue($player, $_drag->getValue($player) * 8);
-	}
-
-	private static function writeMovementToPlayer(Player $player, Vector3 $motion) : void{
-		/** @see Player::$motion */
-		static $_motion = null;
-		$_motion ??= new ReflectionProperty(Entity::class, "motion");
-		$_motion->setValue($player, $motion->asVector3());
-	}
-
-	private static function tryChangeMovement(Player $player) : void{
-		/** @see Human::tryChangeMovement() */
-		static $reflection_method = null;
-		$reflection_method ??= new ReflectionMethod(Human::class, "tryChangeMovement");
-		$reflection_method->getClosure($player)();
-	}
+	/** @var (Closure(Vector3) : void)|null */
+	private ?Closure $apply_motion = null;
 
 	private ?FakePlayerPacketListener $motion_packet_listener = null;
 
@@ -60,7 +40,15 @@ final class TryChangeMovementInternalFakePlayerBehaviour implements FakePlayerBe
 
 		$player_instance = $player->player;
 		$player_instance->keepMovement = false;
-		self::changeDrag($player_instance);
+		static $change_drag = Closure::bind(static function(Player $player) : void{
+			$player->drag *= 8;
+		}, null, Human::class);
+		$change_drag($player_instance);
+		$this->apply_motion = Closure::bind(function(Vector3 $motion) : void{
+			$this->motion = $motion->asVector3();
+			// Player implements this method as a no-op.
+			Human::tryChangeMovement();
+		}, $player_instance, Human::class);
 
 		$player_id = $player_instance->getId();
 		$this->motion_packet_listener = new ClosureFakePlayerPacketListener(function(ClientboundPacket $packet, NetworkSession $session) use($player_id) : void{
@@ -78,12 +66,11 @@ final class TryChangeMovementInternalFakePlayerBehaviour implements FakePlayerBe
 			$this->motion_packet_listener ?? throw new RuntimeException("Listener was already removed")
 		);
 		$this->motion_packet_listener = null;
+		$this->apply_motion = null;
 	}
 
 	public function tick(FakePlayer $player) : void{
-		$player_instance = $player->player;
-		self::writeMovementToPlayer($player_instance, $this->data->motion);
-		self::tryChangeMovement($player_instance);
+		($this->apply_motion)($this->data->motion);
 	}
 
 	public function onRespawn(FakePlayer $player) : void{

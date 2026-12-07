@@ -4,16 +4,13 @@ declare(strict_types=1);
 
 namespace muqsit\fakeplayer\behaviour\internal;
 
+use Closure;
 use muqsit\fakeplayer\behaviour\FakePlayerBehaviour;
 use muqsit\fakeplayer\FakePlayer;
 use muqsit\fakeplayer\Loader;
 use pocketmine\entity\Entity;
 use pocketmine\entity\Human;
-use pocketmine\entity\Location;
 use pocketmine\math\Vector3;
-use pocketmine\player\Player;
-use ReflectionMethod;
-use ReflectionProperty;
 
 final class UpdateMovementInternalFakePlayerBehaviour implements FakePlayerBehaviour{
 	use InternalFakePlayerBehaviourTrait;
@@ -21,40 +18,30 @@ final class UpdateMovementInternalFakePlayerBehaviour implements FakePlayerBehav
 	public static function init(Loader $plugin) : void{
 	}
 
-	private static function readMovementFromPlayer(Player $player) : Vector3{
-		/** @see Human::$motion */
-		static $_motion = null;
-		$_motion ??= new ReflectionProperty(Human::class, "motion");
-		return $_motion->getValue($player)->asVector3();
-	}
-
-	private static function movePlayer(Player $player, Vector3 $dv) : void{
-		/** @see Human::move() */
-		static $reflection_method = null;
-		$reflection_method ??= new ReflectionMethod(Human::class, "move");
-		$reflection_method->getClosure($player)($dv->x, $dv->y, $dv->z);
-	}
-
-	private static function setPlayerLocation(Player $player, Location $location) : void{
-		/** @see Human::$location */
-		static $reflection_property = null;
-		$reflection_property ??= new ReflectionProperty(Human::class, "location");
-		$reflection_property->setValue($player, $location);
-	}
+	/** @var (Closure(Vector3) : void)|null */
+	private ?Closure $move = null;
 
 	public function __construct(
 		private FakePlayerMovementData $data
 	){}
 
 	public function onAddToPlayer(FakePlayer $player) : void{
+		$this->move = Closure::bind(function(Vector3 $motion) : void{
+			$old_location = $this->getLocation();
+			Human::move($motion->x, $motion->y, $motion->z);
+			$new_location = $this->getLocation();
+			$this->location = $old_location;
+			$this->handleMovement($new_location);
+		}, $player->player, Human::class);
 	}
 
 	public function onRemoveFromPlayer(FakePlayer $player) : void{
+		$this->move = null;
 	}
 
 	public function tick(FakePlayer $player) : void{
 		$player_instance = $player->player;
-		$this->data->motion = self::readMovementFromPlayer($player_instance);
+		$this->data->motion = $player_instance->getMotion();
 		if($player_instance->hasMovementUpdate()){
 			$this->data->motion = $this->data->motion->withComponents(
 				abs($this->data->motion->x) <= Entity::MOTION_THRESHOLD ? 0 : null,
@@ -63,15 +50,10 @@ final class UpdateMovementInternalFakePlayerBehaviour implements FakePlayerBehav
 			);
 
 			if($this->data->motion->x != 0 || $this->data->motion->y != 0 || $this->data->motion->z != 0){
-				$old_location = $player_instance->getLocation();
-				self::movePlayer($player_instance, $this->data->motion);
-				$new_location = $player_instance->getLocation();
-
-				self::setPlayerLocation($player_instance, $old_location);
-				$player_instance->handleMovement($new_location);
+				($this->move)($this->data->motion);
 			}
 
-			$this->data->motion = self::readMovementFromPlayer($player_instance);
+			$this->data->motion = $player_instance->getMotion();
 		}
 	}
 

@@ -19,7 +19,6 @@ use pocketmine\network\mcpe\protocol\Packet;
 use pocketmine\network\mcpe\protocol\TextPacket;
 use pocketmine\player\Player;
 use pocketmine\utils\TextFormat;
-use ReflectionProperty;
 use function json_encode;
 use function mt_getrandmax;
 use function mt_rand;
@@ -74,10 +73,7 @@ final class FakePlayerCommandExecutor implements CommandExecutor{
 										}
 										return true;
 									case "form":
-										if(isset($args[2]) && isset($args[3])){
-											$_formIdCounter = new ReflectionProperty(Player::class, "formIdCounter");
-											$form_id = $_formIdCounter->getValue($player) - 1;
-
+										if(isset($args[2], $args[3]) && ($form_id = $session->getLastFormId()) !== null){
 											$data = null;
 											if($args[2] === "button"){
 												$data = json_encode((int) $args[3], JSON_THROW_ON_ERROR);
