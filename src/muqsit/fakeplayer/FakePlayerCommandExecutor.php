@@ -73,7 +73,13 @@ final class FakePlayerCommandExecutor implements CommandExecutor{
 										}
 										return true;
 									case "form":
-										if(isset($args[2], $args[3]) && ($form_id = $session->getLastFormId()) !== null){
+										if(isset($args[2], $args[3])){
+											$form_id = $session->getLastFormId();
+											if($form_id === null || !$player->hasPendingForm($form_id)){
+												$sender->sendMessage(TextFormat::RED . "No open form");
+												return true;
+											}
+
 											$data = null;
 											if($args[2] === "button"){
 												$data = json_encode((int) $args[3], JSON_THROW_ON_ERROR);
