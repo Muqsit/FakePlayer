@@ -112,7 +112,7 @@ class PvPFakePlayerBehaviour implements FakePlayerBehaviour{
 					$this->setMotion($player, 0.4 * ($x / $xz_modulus), $y, 0.4 * ($z / $xz_modulus));
 				}
 			}
-			$player->lookAt($nearest_player_pos);
+			$player->lookAt($nearest_entity->getEyePos());
 			if($least_dist <= $this->reach_distance_sq){
 				$player->attackEntity($nearest_entity);
 			}
