@@ -15,7 +15,6 @@ use pocketmine\math\Vector3;
 use pocketmine\network\mcpe\NetworkSession;
 use pocketmine\network\mcpe\protocol\ClientboundPacket;
 use pocketmine\network\mcpe\protocol\SetActorMotionPacket;
-use pocketmine\player\Player;
 use RuntimeException;
 
 final class TryChangeMovementInternalFakePlayerBehaviour implements FakePlayerBehaviour{
@@ -40,10 +39,6 @@ final class TryChangeMovementInternalFakePlayerBehaviour implements FakePlayerBe
 
 		$player_instance = $player->player;
 		$player_instance->keepMovement = false;
-		static $change_drag = Closure::bind(static function(Player $player) : void{
-			$player->drag *= 8;
-		}, null, Human::class);
-		$change_drag($player_instance);
 		$this->apply_motion = Closure::bind(function(Vector3 $motion) : void{
 			$this->motion = $motion->asVector3();
 			// Player implements this method as a no-op.
