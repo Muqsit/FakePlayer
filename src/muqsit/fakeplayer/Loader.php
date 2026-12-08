@@ -101,11 +101,12 @@ final class Loader extends PluginBase implements Listener{
 	}
 
 	public function isFakePlayer(Player $player) : bool{
-		return isset($this->fake_players[$player->getUniqueId()->getBytes()]);
+		return $this->getFakePlayer($player) !== null;
 	}
 
 	public function getFakePlayer(Player $player) : ?FakePlayer{
-		return $this->fake_players[$player->getUniqueId()->getBytes()] ?? null;
+		$fake_player = $this->fake_players[$player->getUniqueId()->getBytes()] ?? null;
+		return $fake_player?->player === $player ? $fake_player : null;
 	}
 
 	/**
