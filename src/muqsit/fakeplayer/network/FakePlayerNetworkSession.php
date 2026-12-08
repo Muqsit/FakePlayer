@@ -108,6 +108,10 @@ class FakePlayerNetworkSession extends NetworkSession{
 		}
 	}
 
+	public function startUsingChunk(int $chunkX, int $chunkZ, Closure $onCompletion) : void{
+		$onCompletion(); // FakePacketSender discards the chunk payload.
+	}
+
 	public function onFormSent(int $id, Form $form) : bool{
 		if(!parent::onFormSent($id, $form)){
 			return false;

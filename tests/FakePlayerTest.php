@@ -202,7 +202,6 @@ final class FakePlayerTest extends TestCase{
 		$result = null;
 		$this->fake_player->addPlayer($this->info)->onCompletion(
 			static function(Player $player) use(&$result) : void{
-				$player->setViewDistance(2);
 				$result = $player;
 			},
 			static function() use(&$result) : void{ $result = false; }
