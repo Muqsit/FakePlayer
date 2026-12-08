@@ -123,6 +123,7 @@ class FakePlayerNetworkSession extends NetworkSession{
 	public function startFakeLogin(PlayerInfo $info) : void{
 		static $start = Closure::bind(static function(NetworkSession $session, PlayerInfo $info) : void{
 			$session->info = $info;
+			$session->manager->markLoginReceived($session);
 			$session->onServerLoginSuccess();
 		}, null, NetworkSession::class);
 		$start($this, $info);
