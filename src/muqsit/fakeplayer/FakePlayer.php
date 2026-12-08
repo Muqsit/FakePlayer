@@ -7,6 +7,7 @@ namespace muqsit\fakeplayer;
 use muqsit\fakeplayer\behaviour\FakePlayerBehaviour;
 use muqsit\fakeplayer\network\FakePlayerNetworkSession;
 use muqsit\fakeplayer\util\SortedMap;
+use pocketmine\network\mcpe\handler\InGamePacketHandler;
 use pocketmine\player\Player;
 
 final class FakePlayer{
@@ -77,6 +78,10 @@ final class FakePlayer{
 	}
 
 	public function tick() : void{
+		if(!($this->session->getHandler() instanceof InGamePacketHandler)){
+			return;
+		}
+
 		foreach($this->getBehaviours() as $behaviour){
 			$behaviour->tick($this);
 		}
