@@ -3,13 +3,18 @@
 ![CI](https://github.com/Muqsit/FakePlayer/actions/workflows/ci.yml/badge.svg?branch=master)
 ![Coverage](https://img.shields.io/endpoint?url=https://gist.githubusercontent.com/Muqsit/73db18108f8f74cb639a5d00a4e2f35c/raw/fakeplayer.json)
 
-## What does this plugin do?
-Like [Specter](https://github.com/falkirks/Specter), this plugin spawns players to let you debug server mechanics.
+Like [Specter](https://github.com/falkirks/Specter), FakePlayer spawns in players to let you debug server mechanics. These players are indistinguishable
+from otherwise "real" players, which means you can interact with them just as you would with any other player.
+
+## Installation
+Grab a phar file from [releases](https://github.com/Muqsit/FakePlayer/releases). Drop it in your server's `plugins`
+folder. Restart your server and you will see two "fake" players join your server.
 
 ## Usage
 **Who the heck is BoxierChimera37?**<br>My alt xbox live account.
 
-When you run this plugin, BoxierChimera37 will join the server. You may edit the `players.json` file to add as many players as you wish. Does this fake your server player count? Yes, but that's not the point of this plugin.<br>
+When you run this plugin, BoxierChimera37 will join the server. You may edit the `players.json` file to add as many
+players as you wish. Does this fake your server player count? Yes, but that's not the point of this plugin.<br>
 
 `players.json` structure:
 ```jsonc
@@ -17,8 +22,8 @@ When you run this plugin, BoxierChimera37 will join the server. You may edit the
 	"uuid-v4-string": {
 		"xuid": "required",
 		"gamertag": "required",
-		"extra_data": {} // this field is OPTIONAL
-		"behaviours": [] // this field is OPTIONAL
+		"extra_data": {}, // this field is OPTIONAL
+		"behaviours": []  // this field is OPTIONAL
 	}
 }
 ```
@@ -33,7 +38,8 @@ Once a fake player joins, you may chat or run commands on their behalf using:<br
 ```php
 Loader::addPlayer(FakePlayerInfo $info) : Promise<Player>;
 ```
-Fake players may be spawned during runtime using `Loader::addPlayer()`. `FakePlayerInfo` consists of player identity and miscellaneous data and can be built easily using `FakePlayerInfoBuilder`.
+Fake players may be spawned during runtime using `Loader::addPlayer()`. `FakePlayerInfo` consists of player identity and
+miscellaneous data and can be built easily using `FakePlayerInfoBuilder`.
 ```php
 /** @var Loader $plugin */
 $plugin = Server::getInstance()->getPluginManager()->getPlugin("FakePlayer");
@@ -117,8 +123,9 @@ $session->registerSpecificPacketListener(TextPacket::class, new ClosureFakePlaye
 
 ### Fake Player Behaviours
 Behaviours are basically a way you can do anything you like on a fake player every tick.
-By default, there's a `fakeplayer:pvp` behaviour which makes the fake player fight all living entities except non-survival mode players.
-You can add multiple behaviours to a fake player. Make sure to register your custom behaviours during `PluginBase::onEnable()`.<br>
+By default, there's a `fakeplayer:pvp` behaviour which makes the fake player fight all living entities except
+non-survival mode players. You can add multiple behaviours to a fake player. Make sure to register your custom
+behaviours during `PluginBase::onEnable()`.<br>
 To register a fake player behaviour:
 ```php
 FakePlayerBehaviourManager::register("myplugin:cool_ai", MyCoolAIThatImplementsFakePlayerBehaviour::class);
