@@ -8,7 +8,7 @@ use RuntimeException;
 
 trait InternalFakePlayerBehaviourTrait{
 
-	public static function create(array $data) : self{
+	public static function create(array $data) : never{
 		throw new RuntimeException("Cannot create internal fake player behavior " . static::class . " from data");
 	}
 }

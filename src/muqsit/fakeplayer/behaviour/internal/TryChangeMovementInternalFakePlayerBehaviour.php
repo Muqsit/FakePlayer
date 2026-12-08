@@ -33,10 +33,7 @@ final class TryChangeMovementInternalFakePlayerBehaviour implements FakePlayerBe
 	){}
 
 	public function onAddToPlayer(FakePlayer $player) : void{
-		if($this->motion_packet_listener !== null){
-			throw new RuntimeException("Listener was already added");
-		}
-
+		$this->motion_packet_listener === null || throw new RuntimeException("Listener was already added");
 		$player_instance = $player->player;
 		$player_instance->keepMovement = false;
 		$this->apply_motion = Closure::bind(function(Vector3 $motion) : void{
