@@ -1,0 +1,107 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  integration:
+    name: Integration (PHP ${{ matrix.php }})${{ matrix.php == '8.5' && ' [C]' || '' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.4', '8.5', '8.6']
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Set up Axolotl
+        shell: bash
+        run: |
+          curl -fsSL --retry 3 https://github.com/axolotl-pm/PHP-Binaries/releases/download/pm5-php-${{ matrix.php }}-latest/PHP-${{ matrix.php }}-Linux-x86_64-PM5.tar.gz | tar -xz -C "$RUNNER_TEMP"
+          runtime="$RUNNER_TEMP/bin/php7"
+          sed -i "s|^extension_dir[[:space:]]*=.*|extension_dir=\"$runtime/lib/php/extensions/$(ls "$runtime/lib/php/extensions")\"|" "$runtime/bin/php.ini"
+          echo "PM_PHP=$runtime/bin/php" >> "$GITHUB_ENV"
+          echo "PHPRC=$runtime/bin/php.ini" >> "$GITHUB_ENV"
+
+      - run: |
+          "$PM_PHP" "$(command -v composer)" install --no-interaction --prefer-dist
+
+      - name: Run Golem tests
+        env:
+          COVERAGE: ${{ matrix.php == '8.5' && '1' || '0' }}
+        shell: bash
+        run: |
+          args=(--pocketmine=axolotl-pm/PocketMine-MP --php="$PM_PHP" --timeout=120)
+          if [[ "$COVERAGE" == 1 ]]; then
+            "$PM_PHP" vendor/bin/golem "${args[@]}" --coverage | tee coverage.log
+          else
+            "$PM_PHP" vendor/bin/golem "${args[@]}"
+          fi
+
+      - name: Build PHAR
+        if: matrix.php == '8.5'
+        run: |
+          "$PM_PHP" -d phar.readonly=0 build.php
+
+      - uses: actions/upload-artifact@v4
+        if: matrix.php == '8.5'
+        with:
+          name: FakePlayer
+          path: FakePlayer.phar
+          if-no-files-found: error
+
+      - name: Update coverage badge
+        if: matrix.php == '8.5' && github.event_name == 'push' && github.ref_name == github.event.repository.default_branch && vars.GIST_ID != ''
+        env:
+          GH_TOKEN: ${{ secrets.GIST_TOKEN }}
+          GIST_ID: ${{ vars.GIST_ID }}
+        shell: bash
+        run: |
+          coverage=$(sed -E $'s/\033\\[[0-9;]*m//g' coverage.log |
+            sed -nE 's/.*Coverage:.*lines ([0-9.]+%).*/\1/p')
+          [[ "$coverage" =~ ^[0-9]+(\.[0-9]+)?%$ ]]
+          jq -n --arg coverage "$coverage" '{
+            files: {
+              "fakeplayer.json": {
+                content: ({
+                  schemaVersion: 1,
+                  label: "coverage",
+                  message: $coverage,
+                  color: (
+                    ($coverage | rtrimstr("%") | tonumber) as $p |
+                    if $p >= 90 then "brightgreen"
+                    elif $p >= 80 then "green"
+                    elif $p >= 70 then "yellowgreen"
+                    elif $p >= 60 then "yellow"
+                    else "red"
+                    end
+                  )
+                } | tojson)
+              }
+            }
+          }' | gh api --method PATCH "gists/$GIST_ID" --input - --silent
+
+  release:
+    if: github.event_name == 'release'
+    needs: integration
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: FakePlayer
+
+      - name: Attach PHAR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$RELEASE_TAG" FakePlayer.phar --repo "$GITHUB_REPOSITORY"

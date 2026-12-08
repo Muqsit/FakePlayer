@@ -1,13 +1,16 @@
 # FakePlayer
 
+![CI](https://github.com/Muqsit/FakePlayer/actions/workflows/ci.yml/badge.svg?branch=master)
+![Coverage](https://img.shields.io/endpoint?url=https://gist.githubusercontent.com/Muqsit/73db18108f8f74cb639a5d00a4e2f35c/raw/fakeplayer.json)
+
 ## What does this plugin do?
-Similar to [Specter](https://github.com/falkirks/Specter), this plugin spawns players to debug stuff on your server. However, this plugin strictly supports API version 4.0.0.
+Like [Specter](https://github.com/falkirks/Specter), this plugin spawns players to let you debug server mechanics.
 
 ## Usage
 **Who the heck is BoxierChimera37?**<br>My alt xbox live account.
 
-When you first run this plugin, BoxierChimera37 will join the server. You can edit the `players.json` file to add as many players as you wish.
-Does this fake your server player count? Yes, but that's not the point of this plugin.<br>
+When you run this plugin, BoxierChimera37 will join the server. You may edit the `players.json` file to add as many players as you wish. Does this fake your server player count? Yes, but that's not the point of this plugin.<br>
+
 `players.json` structure:
 ```jsonc
 {
@@ -20,16 +23,17 @@ Does this fake your server player count? Yes, but that's not the point of this p
 }
 ```
 
-Once a fake player joins, you can chat or run commands on their behalf using:<br>
-`/fp <player> chat hello wurld!`<br>
+Once a fake player joins, you may chat or run commands on their behalf using:<br>
+`/fp <player> chat hello world!`<br>
 `/fp <player> chat /help 4`
 
 ## API Documentation
 ### Adding a fake player
+
 ```php
-Loader::addPlayer(FakePlayerInfo $info) : Promise;
+Loader::addPlayer(FakePlayerInfo $info) : Promise<Player>;
 ```
-Fake players can be spawned in during runtime using `Loader::addPlayer()`. `FakePlayerInfo` consists of player identity and miscellaneous data and can be built easily using `FakePlayerInfoBuilder`.
+Fake players may be spawned during runtime using `Loader::addPlayer()`. `FakePlayerInfo` consists of player identity and miscellaneous data and can be built easily using `FakePlayerInfoBuilder`.
 ```php
 /** @var Loader $plugin */
 $plugin = Server::getInstance()->getPluginManager()->getPlugin("FakePlayer");
@@ -54,19 +58,11 @@ $plugin->addPlayer(...)->onCompletion(
 
 ### Test for fake player
 ```php
-/**
- * @param Player $player
- */
 Loader::isFakePlayer(Player $player) : bool;
 ```
 
 ### Removing a fake player
 ```php
-/**
- * NOTE: $player MUST be a fake player, or else an InvalidArgumentException will
- * be thrown.
- * @param Player $player
- */
 Loader::removePlayer(Player $player) : void;
 ```
 
@@ -89,14 +85,14 @@ Loader::registerListener(new ClosureFakePlayerListener(
 ```
 
 #### Listening to packets sent
-Each fake player holds a `FakePlayerNetworkSession` that you can register packet listeners to.
+Each fake player holds a `FakePlayerNetworkSession` that you may register packet listeners to.
 ```php
 /** @var Player $fake_player */
 /** @var FakePlayerNetworkSession $session */
 $session = $fake_player->getNetworkSession();
 ```
 
-There are two kinds of packet listeners you can register:
+There are two kinds of packet listeners:
 1. A catch-all packet listener that is notified for every packet sent.
 2. A specific packet listener
 
@@ -130,5 +126,5 @@ FakePlayerBehaviourManager::register("myplugin:cool_ai", MyCoolAIThatImplementsF
 To add a behaviour to a player, pass it during `Loader::addPlayer()` OR specify it in the `players.json` file.
 
 ### Frequently Asked Questions
-Q. Does this work with encryption enabled?<br>
+Q. Does this plugin work with xbox-live enabled?<br>
 A. Yes

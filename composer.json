@@ -1,0 +1,17 @@
+{
+    "name": "muqsit/fakeplayer",
+    "description": "Fake players for testing and debugging PocketMine-MP plugins.",
+    "type": "pocketmine-plugin",
+    "license": "MIT",
+    "require": {
+        "php": "^8.4"
+    },
+    "require-dev": {
+        "achedon12/golem": "0.7.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "muqsit\\fakeplayer\\": "src/muqsit/fakeplayer/"
+        }
+    }
+}
