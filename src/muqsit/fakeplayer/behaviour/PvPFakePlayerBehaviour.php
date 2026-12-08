@@ -57,11 +57,7 @@ class PvPFakePlayerBehaviour implements FakePlayerBehaviour{
 
 	public function tick(FakePlayer $fake_player) : void{
 		$player = $fake_player->player;
-		if(!$player->onGround || !$player->isAlive()){
-			return;
-		}
-		$motion = $player->getMotion();
-		if($motion->y != 0){
+		if(!$player->onGround || !$player->isAlive() || $player->getMotion()->y > 0){
 			return;
 		}
 		if($this->pvp_idle_time > 0 && $player->ticksLived - $this->last_movement > $this->pvp_idle_time){
