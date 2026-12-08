@@ -172,9 +172,13 @@ final class Loader extends PluginBase implements Listener{
 		// Create a new promise, to make sure a FakePlayer is always
 		// registered before the caller's onCompletion is called.
 		$result = new PromiseResolver();
-		$internal_resolver->getPromise()->onCompletion(static function(Player $player) use($result) : void{
-			$result->resolve($player);
-		}, static function() use($result) : void{ $result->reject(); });
+		$internal_resolver->getPromise()->onCompletion(function(Player $player) use($result) : void{
+			if(!$player->isConnected() || !$this->isFakePlayer($player)){
+				$result->reject();
+			}else{
+				$result->resolve($player);
+			}
+		}, $result->reject(...));
 		return $result->getPromise();
 	}
 
