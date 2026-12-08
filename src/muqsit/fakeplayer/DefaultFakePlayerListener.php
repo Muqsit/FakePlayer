@@ -11,6 +11,7 @@ use pmmp\encoding\ByteBufferWriter;
 use pocketmine\network\mcpe\NetworkSession;
 use pocketmine\network\mcpe\protocol\ChangeDimensionPacket;
 use pocketmine\network\mcpe\protocol\ClientboundPacket;
+use pocketmine\network\mcpe\protocol\ContainerClosePacket;
 use pocketmine\network\mcpe\protocol\PlayerActionPacket;
 use pocketmine\network\mcpe\protocol\PlayStatusPacket;
 use pocketmine\network\mcpe\protocol\RespawnPacket;
@@ -19,6 +20,8 @@ use pocketmine\network\mcpe\protocol\types\BlockPosition;
 use pocketmine\network\mcpe\protocol\types\PlayerAction;
 use pocketmine\player\Player;
 use pocketmine\scheduler\ClosureTask;
+use WeakReference;
+use function assert;
 
 final class DefaultFakePlayerListener implements FakePlayerListener{
 
@@ -27,57 +30,76 @@ final class DefaultFakePlayerListener implements FakePlayerListener{
 	){}
 
 	public function onPlayerAdd(Player $player) : void{
-		$session = $player->getNetworkSession();
-		assert($session instanceof FakePlayerNetworkSession);
-
+		/** @var WeakReference<FakePlayerNetworkSession> $weak_session */
+		$weak_session = WeakReference::create($player->getNetworkSession());
 		$entity_runtime_id = $player->getId();
-		$session->registerSpecificPacketListener(PlayStatusPacket::class, new ClosureFakePlayerPacketListener(function(ClientboundPacket $packet, NetworkSession $session) use($entity_runtime_id) : void{
+		$task = static function() use($weak_session, $entity_runtime_id) : void{
+			$session = $weak_session->get();
+			if($session?->isConnected() ?? false){
+				$packet = SetLocalPlayerAsInitializedPacket::create($entity_runtime_id);
+				$serializer = new ByteBufferWriter();
+				$packet->encode($serializer);
+				$session->handleDataPacket($packet, $serializer->getData());
+			}
+		};
+		$weak_session->get()->registerSpecificPacketListener(PlayStatusPacket::class, new ClosureFakePlayerPacketListener(function(ClientboundPacket $packet, NetworkSession $session) use($task) : void{
 			assert($packet instanceof PlayStatusPacket);
 			if($packet->status === PlayStatusPacket::PLAYER_SPAWN){
-				$this->plugin->getScheduler()->scheduleDelayedTask(new ClosureTask(static function() use($session, $entity_runtime_id) : void{
-					if($session->isConnected()){
-						$packet = SetLocalPlayerAsInitializedPacket::create($entity_runtime_id);
-						$serializer = new ByteBufferWriter();
-						$packet->encode($serializer);
-						$session->handleDataPacket($packet, $serializer->getData());
-					}
-				}), 40);
+				$this->plugin->getScheduler()->scheduleDelayedTask(new ClosureTask($task), 40);
 			}
 		}));
 
-		$session->registerSpecificPacketListener(RespawnPacket::class, new ClosureFakePlayerPacketListener(function(ClientboundPacket $packet, NetworkSession $session) : void{
-			$this->plugin->getScheduler()->scheduleDelayedTask(new ClosureTask(function() use($session) : void{
-				if($session->isConnected()){
-					/** @var Player $player */
-					$player = $session->getPlayer();
-					$player->respawn();
-					$fake_player = $this->plugin->getFakePlayer($player);
-					foreach($fake_player->getBehaviours() as $behaviour){
-						$behaviour->onRespawn($fake_player);
-					}
+		$task = function() use($weak_session) : void{
+			$session = $weak_session->get();
+			if($session?->isConnected() ?? false){
+				/** @var Player $player */
+				$player = $session->getPlayer();
+				$player->respawn();
+				$fake_player = $this->plugin->getFakePlayer($player);
+				foreach($fake_player->getBehaviours() as $behaviour){
+					$behaviour->onRespawn($fake_player);
 				}
-			}), 40);
+			}
+		};
+		$weak_session->get()->registerSpecificPacketListener(RespawnPacket::class, new ClosureFakePlayerPacketListener(function(ClientboundPacket $packet, NetworkSession $session) use($task) : void{
+			$this->plugin->getScheduler()->scheduleDelayedTask(new ClosureTask($task), 40);
 		}));
 
-		$session->registerSpecificPacketListener(ChangeDimensionPacket::class, new ClosureFakePlayerPacketListener(function(ClientboundPacket $packet, NetworkSession $session) : void{
-			$this->plugin->getScheduler()->scheduleDelayedTask(new ClosureTask(function() use($session) : void{
-				if($session->isConnected()){
-					$player = $session->getPlayer();
-					if($player !== null){
-						$packet = PlayerActionPacket::create(
-							$player->getId(),
-							PlayerAction::DIMENSION_CHANGE_ACK,
-							BlockPosition::fromVector3($player->getPosition()->floor()),
-							BlockPosition::fromVector3($player->getPosition()->floor()),
-							0
-						);
+		$task = static function() use($weak_session) : void{
+			$session = $weak_session->get();
+			if($session?->isConnected() ?? false){
+				$player = $session->getPlayer();
+				if($player !== null){
+					$packet = PlayerActionPacket::create(
+						$player->getId(),
+						PlayerAction::DIMENSION_CHANGE_ACK,
+						BlockPosition::fromVector3($player->getPosition()->floor()),
+						BlockPosition::fromVector3($player->getPosition()->floor()),
+						0
+					);
 
-						$serializer = new ByteBufferWriter();
-						$packet->encode($serializer);
-						$session->handleDataPacket($packet, $serializer->getData());
-					}
+					$serializer = new ByteBufferWriter();
+					$packet->encode($serializer);
+					$session->handleDataPacket($packet, $serializer->getData());
 				}
-			}), 40);
+			}
+		};
+		$weak_session->get()->registerSpecificPacketListener(ChangeDimensionPacket::class, new ClosureFakePlayerPacketListener(function(ClientboundPacket $packet, NetworkSession $session) use($task) : void{
+			$this->plugin->getScheduler()->scheduleDelayedTask(new ClosureTask($task), 40);
+		}));
+
+		$weak_session->get()->registerSpecificPacketListener(ContainerClosePacket::class, new ClosureFakePlayerPacketListener(function(ClientboundPacket $packet, NetworkSession $session) use($weak_session) : void{
+			assert($packet instanceof ContainerClosePacket);
+			if(!$packet->server){
+				return;
+			}
+			$packet = ContainerClosePacket::create($packet->windowId, $packet->windowType, false);
+			$this->plugin->getScheduler()->scheduleDelayedTask(new ClosureTask(static function() use($weak_session, $packet) : void{
+				$session = $weak_session->get();
+				if($session?->isConnected() ?? false){
+					$session->getHandler()?->handleContainerClose($packet);
+				}
+			}), 1);
 		}));
 	}
 
