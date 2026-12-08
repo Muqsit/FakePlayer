@@ -6,8 +6,10 @@ namespace muqsit\fakeplayer\test;
 
 use Generator;
 use Golem\TestCase;
+use InvalidArgumentException;
 use muqsit\fakeplayer\info\FakePlayerInfo;
 use muqsit\fakeplayer\info\FakePlayerInfoBuilder;
+use muqsit\fakeplayer\listener\ClosureFakePlayerListener;
 use muqsit\fakeplayer\Loader;
 use muqsit\fakeplayer\network\listener\ClosureFakePlayerPacketListener;
 use pocketmine\block\inventory\ChestInventory;
@@ -55,12 +57,36 @@ final class FakePlayerTest extends TestCase{
 		}
 	}
 
+	public function testKickOnPlayerAddRejectsAddPlayer() : Generator{
+		$kicked = null;
+		$listener = new ClosureFakePlayerListener(function(Player $player) use(&$kicked) : void{
+			if($player->getUniqueId()->equals($this->info->uuid)){
+				$kicked = $player;
+				$player->kick("Integration test");
+			}
+		}, static function(Player $player) : void{});
+
+		$this->fake_player->registerListener($listener);
+		try{
+			$this->assertFalse(yield from $this->login());
+			$this->assertInstanceOf(Player::class, $kicked);
+			$this->assertDisconnected($kicked);
+		}finally{
+			$this->fake_player->unregisterListener($listener);
+		}
+	}
+
 	public function testRemoveAndRejoin() : Generator{
-		$player = yield from $this->addPlayer();
-		$this->fake_player->removePlayer($player);
-		$this->assertDisconnected($player);
+		$old_player = yield from $this->addPlayer();
+		$this->fake_player->removePlayer($old_player);
+		$this->assertDisconnected($old_player);
 
 		$player = yield from $this->addPlayer();
+		$this->assertThrows(InvalidArgumentException::class, fn() => $this->fake_player->removePlayer($old_player));
+		$this->assertSame($player, $this->fake_player->getFakePlayer($player)?->player);
+		$this->assertSame($player, $this->server()->getPlayerByUUID($this->info->uuid));
+		$this->assertTrue($player->isConnected());
+
 		$player->getNetworkSession()->onClientDisconnect("Integration test");
 		$this->assertDisconnected($player);
 	}
